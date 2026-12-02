@@ -13,7 +13,7 @@
     "README.md"
   ],
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test test/args.test.js test/config.test.js test/config-store.test.js test/configure.test.js test/setup.test.js test/test-cmd.test.js test/cli.test.js test/prompt.test.js test/proxy.test.js",
     "test:config": "node --test test/config.test.js",
     "test:cli": "node --test test/cli.test.js",
     "test:unit": "node --test test/args.test.js test/config-store.test.js test/configure.test.js test/setup.test.js test/test-cmd.test.js",
