@@ -2,9 +2,9 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.plural-pinelabs/pinelabs-online-mcp",
   "title": "PineLabs Plural PG — Payment Gateway MCP Server",
-  "description": "Create payment orders, checkout, subscriptions & UPI via PineLabs Plural PG gateway",
-  "version": "0.1.2",
-  "websiteUrl": "https://www.pinelabs.com/docs/online-payments",
+  "description": "Pine Labs payments: 13 read-only tools; 55 with authenticated merchant developer access.",
+  "version": "0.1.4",
+  "websiteUrl": "https://www.pinelabs.com/docs/online-payments/ai/mcp-server",
   "repository": {
     "url": "https://github.com/plural-pinelabs/pinelabs-online-mcp",
     "source": "github",
@@ -113,80 +113,58 @@
           "description": "Pine Labs Client Secret from your merchant dashboard",
           "isRequired": true,
           "isSecret": true
+        },
+        {
+          "name": "X-PineLabs-Tool-Access",
+          "description": "Developer profile requires valid merchant credentials; OAuth remains read-only.",
+          "default": "standard",
+          "choices": [
+            "standard",
+            "developer"
+          ]
         }
       ]
     }
   ],
   "packages": [
     {
-      "registryType": "pypi",
-      "identifier": "pinelabs-mcp-server",
-"version": "0.1.2",
-      "runtimeHint": "uvx",
+      "registryType": "npm",
+      "identifier": "pinelabs-mcp",
+      "version": "1.0.7",
+      "runtimeHint": "npx",
       "transport": {
         "type": "stdio"
       },
-      "packageArguments": [
-        {
-          "type": "positional",
-          "value": "stdio",
-          "description": "Run in stdio transport mode"
-        }
-      ],
       "environmentVariables": [
         {
           "name": "PINELABS_CLIENT_ID",
-          "description": "Pine Labs Client ID from your merchant dashboard",
+          "description": "Merchant Client ID for the selected environment",
           "isRequired": true,
           "isSecret": true
         },
         {
           "name": "PINELABS_CLIENT_SECRET",
-          "description": "Pine Labs Client Secret from your merchant dashboard",
+          "description": "Merchant Client Secret for the selected environment",
           "isRequired": true,
           "isSecret": true
         },
         {
           "name": "PINELABS_ENV",
-          "description": "Target environment for API calls",
-          "isRequired": false,
+          "description": "Target hosted environment; use matching credentials",
           "default": "uat",
-          "choices": ["uat", "prod"]
-        }
-      ]
-    },
-    {
-      "registryType": "oci",
-      "identifier": "pinelabs/mcp:latest",
-      "runtimeHint": "docker",
-      "transport": {
-        "type": "stdio"
-      },
-      "runtimeArguments": [
-        {
-          "type": "named",
-          "name": "-i"
-        }
-      ],
-      "environmentVariables": [
-        {
-          "name": "PINELABS_CLIENT_ID",
-          "description": "Pine Labs Client ID from your merchant dashboard",
-          "isRequired": true,
-          "isSecret": true
+          "choices": [
+            "uat",
+            "prod"
+          ]
         },
         {
-          "name": "PINELABS_CLIENT_SECRET",
-          "description": "Pine Labs Client Secret from your merchant dashboard",
-          "isRequired": true,
-          "isSecret": true
-        },
-        {
-          "name": "PINELABS_ENV",
-          "description": "Target environment for API calls",
-          "isRequired": false,
-          "default": "uat",
-          "choices": ["uat", "prod"]
+          "name": "PINELABS_TOOL_ACCESS",
+          "description": "Request the authenticated merchant developer profile; OAuth remains read-only",
+          "default": "standard",
+          "choices": [
+            "standard",
+            "developer"
+          ]
         }
       ]
     }

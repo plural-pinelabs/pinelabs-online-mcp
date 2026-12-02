@@ -1,0 +1,7 @@
+test/
+.git/
+.github/
+*.test.js
+.env
+.env.*
+node_modules/
