@@ -34,7 +34,7 @@ MCP client for Pine Labs payment gateway -- connect Claude Desktop, Cursor, VS C
 
 ## Prerequisites
 
-- **Node.js 22+** (for the prepared `pinelabs-mcp@1.0.7` client) -- [Download](https://nodejs.org/) or install npm i pinelabs-mcp
+- **Node.js 20.18.1+** (for the prepared `pinelabs-mcp@1.0.7` client) -- [Download](https://nodejs.org/) or install npm i pinelabs-mcp
 - **Pine Labs Client Credentials** -- Get your Client ID and Client Secret from the [Pine Labs developer portal](https://developer.pinelabsonline.com/docs/mcp-server-overview)
 
 ---
