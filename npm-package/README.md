@@ -1,47 +1,98 @@
 # pinelabs-mcp
 
-Proxy client for the Pine Labs hosted MCP service. The remote server supplies the tools; they are not bundled in this package. The default environment is **UAT**. Select **Production** explicitly with `PINELABS_ENV=prod`.
+MCP client for Pine Labs payment gateway — connect Claude Desktop, Cursor, VS Code, and other AI assistants to Pine Labs payment APIs using your client credentials.
 
-Version **1.0.7** is prepared here for publication. The matching hosted server release is also required for developer access.
+> **[Full Documentation](https://www.pinelabs.com/docs/online-payments/ai/mcp-server)** · **[Available Tools](https://www.pinelabs.com/docs/online-payments/ai/mcp-server/available-tools)** · **[Use Cases](https://developer.pinelabsonline.com/docs/mcp-server-use-cases)** · **[FAQs](https://developer.pinelabsonline.com/docs/mcp-server-faqs)**
 
-## Connection profiles
+Version **1.0.7** is prepared here for publication. The developer flag and updated MCP discovery test require that npm release; developer access also requires the matching hosted-server deployment. The client defaults to **UAT**; choose Production explicitly with `PINELABS_ENV=prod`. In 1.0.6, `test` probes `/health` and can report a misleading authentication failure.
 
+## Prerequisites
 
-| Connection | Production | UAT |
-|:-----------|:-----------|:----|
-| ChatGPT / Claude using OAuth | 13 read-only tools | 13 read-only tools |
-| Direct merchant credentials, standard profile | 13 read-only tools | 39 tools; 55 when legacy read aliases are enabled on the server |
-| Direct merchant credentials, developer profile | 55 tools | 55 tools |
+- **Node.js 20.18.1+** — [Download](https://nodejs.org/)
+- **Pine Labs Client Credentials** — Get your `Client ID` and `Client Secret` from the [Pine Labs developer portal](https://developer.pinelabsonline.com/)
 
-The 55-tool profile includes 16 compatibility aliases, so it does not represent 55 distinct payment operations. Counts describe the hosted server's full configured catalog; server tier or tool filters can reduce them. UAT and Production credentials are separate: use credentials issued for the selected environment.
+## Install
 
-Developer access requires the `X-PineLabs-Tool-Access: developer` HTTP header, or `PINELABS_TOOL_ACCESS=developer` with the npm client. It does not grant API permissions or expand an OAuth session. It enables supported write operations for an authenticated merchant; obtain user confirmation before refunds, cancellations, debits, or other financial changes.
+```bash
+npm install -g pinelabs-mcp
+```
 
-## Tools
+> **Why `-g`?** A global install puts `pinelabs-mcp` on your PATH so you can run commands directly. Without `-g`, you must prefix every command with `npx` (e.g. `npx pinelabs-mcp test`).
 
-These are the **13 default Production tools**, also available to OAuth connections in UAT. The hosted server's `tools/list` response is authoritative.
+## Quick Start
 
-| Tool | Description |
-|:-----|:------------|
-| `get_payment_link` | Retrieve payment-link details by a supported identifier or query. |
-| `get_order_details` | Retrieve order, payment, or refund details using the supported lookup or report options. |
-| `search_transaction` | Look up a transaction. |
-| `get_bin_details` | Retrieve BIN information. |
-| `get_settlement` | Retrieve settlement details or search settlements. |
-| `get_plans` | Retrieve subscription plans. |
-| `get_subscriptions` | Retrieve subscriptions. |
-| `get_presentation` | Retrieve subscription presentation details. |
-| `get_merchant_success_rate` | Retrieve merchant payment success-rate analytics. |
-| `get_api_documentation` | Retrieve documentation for a Pine Labs API. |
-| `list_plural_apis` | List supported Pine Labs APIs and descriptions. |
-| `detect_stack` | Identify a project's technology stack for integration guidance. |
-| `integrate_pinelabs_checkout` | Generate checkout integration guidance and code examples. |
+```bash
+# 1. Install globally
+npm install -g pinelabs-mcp
 
-## VS Code with npx
+# 2. Configure your credentials (saved to ~/.pinelabs-mcp/config.json)
+pinelabs-mcp configure
 
-Requires Node.js 20.18.1+ and merchant credentials for the selected environment. The npm client defaults to **UAT**; set `PINELABS_ENV` explicitly for Production.
+# 3. Test your connection
+pinelabs-mcp test
 
-The examples below target **`pinelabs-mcp@1.0.7`**, prepared in this repository. Publish that npm release and deploy the matching hosted-server changes before using them. Version 1.0.6 does not forward the developer-access flag.
+# 4. Auto-configure your AI client
+pinelabs-mcp setup cursor       # or: claude-desktop, vscode, windsurf, opencode, copilot, codex
+```
+
+Then restart your AI client and start using Pine Labs tools. In 1.0.7, `test` initializes MCP and reports the discovered tool count; it does not call payment tools or verify each payment API permission.
+
+> **Don't want to install globally?** Use `npx` instead — no installation needed:
+> ```bash
+> npx pinelabs-mcp configure
+> npx pinelabs-mcp test
+> npx pinelabs-mcp setup cursor
+> ```
+
+## CLI Commands
+
+```
+pinelabs-mcp start                             Start MCP server (stdio mode)
+pinelabs-mcp configure                         Interactive credential setup
+pinelabs-mcp test                              Check MCP connection and discover tools
+pinelabs-mcp setup <client>                    Auto-configure an AI client
+pinelabs-mcp setup <client> --print            Preview config without writing
+pinelabs-mcp status                            Show current configuration
+pinelabs-mcp help                              Show help message
+pinelabs-mcp --version                         Show version
+```
+
+### Supported AI Clients
+
+| Client | Command | Config Path |
+|--------|---------|-------------|
+| Claude Desktop | `setup claude-desktop` | Platform-specific Claude config |
+| Cursor | `setup cursor` | `~/.cursor/mcp.json` |
+| VS Code | `setup vscode` | `.vscode/mcp.json` (project) |
+| Windsurf | `setup windsurf` | `~/.codeium/windsurf/mcp_config.json` |
+| OpenCode | `setup opencode` | `.opencode/config.json` (project) |
+| GitHub Copilot | `setup copilot` | `~/.copilot/mcp-config.json` |
+| OpenAI Codex | `setup codex` | `.codex/config.toml` |
+
+## Manual Configuration
+
+If you prefer to configure manually, add the following to your AI client's MCP config:
+
+```json
+{
+  "mcpServers": {
+    "pinelabs": {
+      "command": "npx",
+      "args": ["-y", "pinelabs-mcp"],
+      "env": {
+        "PINELABS_CLIENT_ID": "your_client_id",
+        "PINELABS_CLIENT_SECRET": "your_client_secret"
+      }
+    }
+  }
+}
+```
+
+> **VS Code** uses `"servers"` instead of `"mcpServers"` as the top-level key.
+>
+> **Production environment**: Add `"PINELABS_ENV": "prod"` to the `env` block.
+
+### Production developer access in VS Code
 
 Add this to `.vscode/mcp.json` for **Production developer access**:
 
@@ -79,48 +130,72 @@ Add this to `.vscode/mcp.json` for **Production developer access**:
 
 For the **13 standard Production tools**, remove `PINELABS_TOOL_ACCESS` or set it to `standard`. For UAT, use `PINELABS_ENV=uat` and UAT credentials. Restart the MCP connection after changing a profile.
 
-## Configuration
+## Environment Variables
 
-| Variable | Default | Purpose |
-|:---------|:--------|:--------|
-| `PINELABS_CLIENT_ID` | Required | Merchant Client ID for the chosen environment. |
-| `PINELABS_CLIENT_SECRET` | Required | Merchant Client Secret for the chosen environment. |
-| `PINELABS_ENV` | `uat` | `uat` or `prod`. |
-| `PINELABS_TOOL_ACCESS` | `standard` | `standard` or `developer`. |
-| `PINELABS_MCP_ENDPOINT` | Environment endpoint | Trusted explicit override; HTTPS required except on loopback. Credentials are sent here. |
+| Variable | Required | Default | Description |
+|----------|----------|---------|-------------|
+| `PINELABS_CLIENT_ID` | Yes | — | Your Pine Labs client ID |
+| `PINELABS_CLIENT_SECRET` | Yes | — | Your Pine Labs client secret |
+| `PINELABS_ENV` | No | `uat` | Environment: `uat` or `prod` |
+| `PINELABS_MCP_ENDPOINT` | No | — | Trusted endpoint override; credentials are sent here. HTTPS required except on loopback |
+| `PINELABS_TOOL_ACCESS` | No | `standard` | `standard` or `developer`; the server enforces access |
 
-Endpoints: Production `https://mcp.pinelabs.com/mcp`; UAT `https://pluralai.v2.pinepg.in/mcp`.
+Environment variables override saved credentials. `configure` stores credentials locally in plaintext protected by Unix file permissions; `setup` writes credential-bearing client configuration. Keep those files private and use client-managed secret inputs where available.
 
-Use your client's secret storage or process environment. Do not place secrets in command arguments or source control. Environment variables override locally saved credentials. `configure` saves credentials in local plaintext with restricted Unix file permissions; `setup` writes credential-bearing client configuration. `test` checks reachability, not successful MCP authentication or tool access.
+## Available Tools
 
-## CLI
+The hosted Pine Labs MCP Server provides **13 standard read-only tools in Production** and **55 tools with explicit developer access**. Availability depends on the connection:
 
-```text
-pinelabs-mcp start             Start the stdio proxy (also the default command)
-pinelabs-mcp configure         Interactive local credential setup
-pinelabs-mcp setup <client>    Configure claude-desktop, cursor, vscode, windsurf, opencode, copilot, or codex
-pinelabs-mcp status            Show saved configuration with the secret masked
-pinelabs-mcp test              Check server reachability
-pinelabs-mcp help              Show command help
-```
+| Connection | Production | UAT |
+|:-----------|:-----------|:----|
+| ChatGPT / Claude using OAuth | 13 read-only tools | 13 read-only tools |
+| Direct merchant credentials, standard profile | 13 read-only tools | Server-configured; 55 when legacy read aliases are enabled |
+| Direct merchant credentials, developer profile | 55 tools | 55 tools |
 
-For manual configurations outside VS Code, use `mcpServers` instead of `servers` where required by the client, and provide credentials through that client's secure configuration.
+The 55-tool profile includes compatibility aliases. Server filters can reduce the inventory, and underlying API permissions still apply. Use credentials issued for the selected environment. Claude Desktop connected through merchant credentials follows the direct-credentials profile.
 
-## Development and release
+The npm package proxies the selected hosted endpoint; that server's `tools/list` response supplies the actual tool names and schemas. Hosted developer access requires the matching server deployment and either the `X-PineLabs-Tool-Access: developer` header or the updated npm client's `PINELABS_TOOL_ACCESS=developer` setting.
 
-From `npm-package/`:
+## Tools
 
-```bash
-npm ci
-npm test
-npm audit
-npm pack --dry-run
-```
+These are the **13 default Production tools**, also available to OAuth connections in UAT. The hosted server's `tools/list` response is authoritative.
 
-Publish this package from `npm-package/` only after review. Publish Official MCP Registry metadata after this npm version exists. README edits alone do not update the npm release or registry listings.
+| Tool | Description |
+|:-----|:------------|
+| `get_payment_link` | Retrieve payment-link details by a supported identifier or query. |
+| `get_order_details` | Retrieve order, payment, or refund details using the supported lookup or report options. |
+| `search_transaction` | Look up a transaction. |
+| `get_bin_details` | Retrieve BIN information. |
+| `get_settlement` | Retrieve settlement details or search settlements. |
+| `get_plans` | Retrieve subscription plans. |
+| `get_subscriptions` | Retrieve subscriptions. |
+| `get_presentation` | Retrieve subscription presentation details. |
+| `get_merchant_success_rate` | Retrieve merchant payment success-rate analytics. |
+| `get_api_documentation` | Retrieve documentation for a Pine Labs API. |
+| `list_plural_apis` | List supported Pine Labs APIs and descriptions. |
+| `detect_stack` | Identify a project's technology stack for integration guidance. |
+| `integrate_pinelabs_checkout` | Generate checkout integration guidance and code examples. |
 
-[Full repository documentation and release steps](https://github.com/plural-pinelabs/pinelabs-online-mcp#readme).
+### Developer operations
+
+The developer profile adds supported write operations in these categories. Obtain user confirmation before refunds, cancellations, debits, or other financial changes:
+
+- **Payment Links** — Create, retrieve, cancel, and resend payment links
+- **Orders** — Create, track, and cancel checkout orders
+- **Payments** — QR Code Generation for UPI payments
+- **Refunds** — Create and retrieve refund details
+- **Settlements** — Settlements APIs
+
+See the [complete tools reference](https://www.pinelabs.com/docs/online-payments/ai/mcp-server/available-tools) for details.
+
+## Troubleshooting
+
+| Issue | Fix |
+|-------|-----|
+| Missing credentials | Run `npx pinelabs-mcp configure` or set `PINELABS_CLIENT_ID` / `PINELABS_CLIENT_SECRET` in your MCP client's `env` block |
+| Tools not appearing | Restart your AI assistant; verify Node.js 20.18.1+ (`node --version`); reconnect after changing configuration |
+| Connection issues | Verify credentials; check network access to `mcp.pinelabs.com`; allow HTTPS if behind a proxy |
 
 ## License
 
-Apache 2.0. See [LICENSE](https://github.com/plural-pinelabs/pinelabs-online-mcp/blob/main/LICENSE).
+Apache 2.0 — see [LICENSE](./LICENSE)
