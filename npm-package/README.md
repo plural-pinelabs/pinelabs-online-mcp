@@ -39,7 +39,7 @@ These are the **13 default Production tools**, also available to OAuth connectio
 
 ## VS Code with npx
 
-Requires Node.js 22+ and merchant credentials for the selected environment. The npm client defaults to **UAT**; set `PINELABS_ENV` explicitly for Production.
+Requires Node.js 20.18.1+ and merchant credentials for the selected environment. The npm client defaults to **UAT**; set `PINELABS_ENV` explicitly for Production.
 
 The examples below target **`pinelabs-mcp@1.0.7`**, prepared in this repository. Publish that npm release and deploy the matching hosted-server changes before using them. Version 1.0.6 does not forward the developer-access flag.
 
