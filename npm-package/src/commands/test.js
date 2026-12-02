@@ -12,7 +12,7 @@ function failure(kind, status) {
   return Object.assign(new Error(kind), { kind, status });
 }
 
-function parseResult(text, id, allowNotification = false) {
+function parseResult(text, id, allowServerMessages = false) {
   let message;
   try {
     message = JSON.parse(text);
@@ -20,13 +20,17 @@ function parseResult(text, id, allowNotification = false) {
     throw failure("protocol");
   }
   if (!message || message.jsonrpc !== "2.0") throw failure("protocol");
-  if (allowNotification && message.id === undefined && typeof message.method === "string") return;
+  if (allowServerMessages && message.id === undefined && typeof message.method === "string") return;
+  if (allowServerMessages && message.method === "ping" && !("result" in message) && !("error" in message)) {
+    if (typeof message.id !== "string" && !Number.isInteger(message.id)) throw failure("protocol");
+    return { pingId: message.id };
+  }
   if (message.id !== id || ("result" in message) === ("error" in message)) throw failure("protocol");
   if (message.error) throw failure("protocol");
   return { result: message.result };
 }
 
-async function readResult(response, id) {
+async function readResult(response, id, replyToPing) {
   const contentType = response.headers.get("content-type") || "";
   const sse = contentType.split(";")[0].trim() === "text/event-stream";
   if (!sse && contentType.split(";")[0].trim() !== "application/json") throw failure("protocol");
@@ -58,8 +62,14 @@ async function readResult(response, id) {
         const line = buffer.slice(0, newline.index);
         buffer = buffer.slice(newline.index + newline[0].length);
         if (!line && data.length) {
-          const message = parseResult(data.join("\n"), id, true);
+          const event = data.join("\n");
           data = [];
+          if (!event) continue;
+          const message = parseResult(event, id, true);
+          if (message && "pingId" in message) {
+            await replyToPing(message.pingId);
+            continue;
+          }
           if (message) return message.result;
         } else if (line.startsWith("data:")) {
           data.push(line.slice(5).replace(/^ /, ""));
@@ -94,14 +104,14 @@ async function discoverTools({ endpoint, clientId, clientSecret, toolAccess }) {
     } catch {
       throw failure("connection");
     }
-    if (!response.ok || message.id === undefined) {
+    if (!response.ok || message.id === undefined || "result" in message) {
       await response.body?.cancel();
       if (!response.ok) throw failure("http", response.status);
       return;
     }
     const session = response.headers.get("mcp-session-id");
     if (session) headers["Mcp-Session-Id"] = session;
-    return readResult(response, message.id);
+    return readResult(response, message.id, (pingId) => request({ id: pingId, result: {} }));
   }
 
   try {
