@@ -61,3 +61,6 @@ md_files/
 secrets.*
 *.cert
 id_rsa*
+
+# Reproducible npm client dependency checks
+!npm-package/package-lock.json
