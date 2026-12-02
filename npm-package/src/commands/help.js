@@ -7,7 +7,7 @@ function showHelp() {
   Usage:
     pinelabs-mcp start                             Start MCP server (stdio mode)
     pinelabs-mcp configure                         Interactive credential setup
-    pinelabs-mcp test                              Check server reachability
+    pinelabs-mcp test                              Check MCP connection and discover tools
     pinelabs-mcp setup <client>                    Auto-configure an AI client
     pinelabs-mcp setup <client> --local            Use local path (pre-publish)
     pinelabs-mcp setup <client> --print            Preview config without writing
