@@ -99,24 +99,41 @@ describe("setup command", () => {
     assert.ok(configPath.endsWith(path.join(".codex", "config.toml")));
   });
 
-  it("preserves other servers and restricts credential files and backups", { skip: process.platform === "win32" }, async () => {
-    const previousCwd = process.cwd();
-    try {
-      process.chdir(tmpDir);
-      saveConfig({ client_id: "dummy-id", client_secret: "dummy-secret", environment: "prod" });
-      const configPath = _getClientConfigPath("vscode");
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(configPath, JSON.stringify({ servers: { other: { command: "other" } } }), { mode: 0o644 });
-      await setup("vscode", {});
-      const written = JSON.parse(fs.readFileSync(configPath, "utf8"));
-      assert.equal(written.servers.other.command, "other");
-      assert.equal(written.servers.pinelabs.env.PINELABS_CLIENT_SECRET, "dummy-secret");
-      assert.equal(fs.statSync(configPath).mode & 0o777, 0o600);
-      assert.equal(fs.statSync(configPath + ".bak").mode & 0o777, 0o600);
-    } finally {
-      process.chdir(previousCwd);
-    }
-  });
+  for (const client of ["vscode", "codex"]) {
+    it(`preserves other servers and restricts ${client} files before copying backups`, { skip: process.platform === "win32" }, async (t) => {
+      const previousCwd = process.cwd();
+      try {
+        process.chdir(tmpDir);
+        t.mock.method(os, "homedir", () => tmpDir);
+        saveConfig({ client_id: "dummy-id", client_secret: "dummy-secret", environment: "prod" });
+        const configPath = _getClientConfigPath(client);
+        fs.mkdirSync(path.dirname(configPath), { recursive: true });
+        const existing = client === "vscode"
+          ? JSON.stringify({ servers: { other: { command: "other" } } })
+          : '[mcp_servers.other]\ncommand = "other"\n';
+        const copyFile = fs.copyFileSync;
+        t.mock.method(fs, "copyFileSync", (source, destination) => {
+          assert.equal(fs.statSync(source).mode & 0o777, 0o600);
+          if (fs.existsSync(destination)) assert.equal(fs.statSync(destination).mode & 0o777, 0o600);
+          copyFile(source, destination);
+          assert.equal(fs.statSync(destination).mode & 0o777, 0o600);
+        });
+        for (const existingBackup of [false, true]) {
+          fs.writeFileSync(configPath, existing);
+          fs.chmodSync(configPath, 0o644);
+          if (existingBackup) fs.chmodSync(configPath + ".bak", 0o644);
+          await setup(client, {});
+          const written = fs.readFileSync(configPath, "utf8");
+          if (client === "vscode") assert.equal(JSON.parse(written).servers.other.command, "other");
+          else assert.ok(written.includes(existing));
+          assert.ok(written.includes("dummy-secret"));
+          assert.equal(fs.statSync(configPath).mode & 0o777, 0o600);
+        }
+      } finally {
+        process.chdir(previousCwd);
+      }
+    });
+  }
 
   it("leaves invalid existing configuration untouched", async () => {
     const previousCwd = process.cwd();
@@ -135,6 +152,10 @@ describe("setup command", () => {
 });
 
 describe("codex TOML generation", () => {
+  it("preserves literal replacement characters in credentials when updating Codex", () => {
+    const toml = _buildCodexToml({ client_id: "dummy", client_secret: "dummy-$&-$`-$$-$'", environment: "prod" });
+    assert.equal(_mergeCodexToml('[mcp_servers.pinelabs]\ncommand = "old"\n', toml), toml);
+  });
   it("escapes credentials so they cannot inject TOML settings", () => {
     const toml = _buildCodexToml({ client_id: "dummy", client_secret: 'dummy"\n[injected]', environment: "prod" });
     assert.ok(!toml.includes("\n[injected]"));
@@ -226,6 +247,13 @@ describe("codex TOML generation", () => {
 });
 
 describe("--local flag", () => {
+  it("escapes quotes in the local CLI path", (t) => {
+    const localPath = '/tmp/review "local"/bin/cli.js';
+    t.mock.method(path, "resolve", () => localPath);
+    const toml = _buildCodexToml({ client_id: "dummy", client_secret: "dummy" }, { local: true });
+    const args = toml.split("\n").find((line) => line.startsWith("args = ")).slice(7);
+    assert.deepEqual(JSON.parse(args), [localPath]);
+  });
   it("_getLocalCliPath returns path ending in bin/cli.js", () => {
     const localPath = _getLocalCliPath();
     assert.ok(localPath.endsWith("bin/cli.js"), `Expected path ending in bin/cli.js, got: ${localPath}`);
