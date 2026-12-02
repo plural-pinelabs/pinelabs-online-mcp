@@ -53,23 +53,25 @@ MCP client for Pine Labs payment gateway -- connect Claude Desktop, Cursor, VS C
 # 1. Configure your credentials
 npx pinelabs-mcp configure
 
-# 2. Check server reachability
+# 2. Check the MCP connection and discover available tools
 npx pinelabs-mcp test
 
 # 3. Auto-configure your AI client
 npx pinelabs-mcp setup cursor       # or: claude-desktop, vscode, windsurf, opencode, copilot, codex
 ```
 
-Then restart your AI client and start using Pine Labs tools. The `test` command checks reachability; connect your MCP client to verify authentication and available tools.
+Then restart your AI client and start using Pine Labs tools. In the prepared `1.0.7` client, `test` initializes MCP and reports the number of discovered tools. Discovery does not verify individual payment API permissions or call payment tools.
 
 ---
 
 ## CLI Commands
 
+If you followed the `npx` setup above, prefix these commands with `npx`, for example `npx pinelabs-mcp test`. Bare `pinelabs-mcp` commands require the executable to be installed on your `PATH` (for example, with `npm install -g pinelabs-mcp`).
+
 ```
 pinelabs-mcp start                             Start MCP server (stdio mode)
 pinelabs-mcp configure                         Interactive credential setup
-pinelabs-mcp test                              Check server reachability
+pinelabs-mcp test                              Check MCP connection and discover tools
 pinelabs-mcp setup <client>                    Auto-configure an AI client
 pinelabs-mcp setup <client> --local            Use local path (dev mode)
 pinelabs-mcp setup <client> --print            Preview config without writing
@@ -157,7 +159,7 @@ These are the **13 default Production tools**, also available to OAuth connectio
 
 ## Standalone Tool Inventory
 
-The existing category tables below describe the **standalone Python server** in this repository, including its PyPI, Chocolatey, and Docker distributions. These local tool names and registration rules are separate from the hosted 13/55 profiles above. The hosted developer profile excludes sensitive card-payment, OTP-submission, password-reset, payout-creation, and payout-read tools.
+The existing category tables below describe the **standalone Python server** in this repository. Published packages can have different tool inventories and entry points. These local tool names and registration rules are separate from the hosted 13/55 profiles above. The hosted developer profile excludes sensitive card-payment, OTP-submission, password-reset, payout-creation, and payout-read tools.
 
 ### Tool Type Legend
 
@@ -473,6 +475,8 @@ Deploy the MCP server on your own infrastructure for full control over the runti
 - Git
 
 ### Install on Windows (Chocolatey)
+
+> **Compatibility:** The stdio examples below require a matching standalone CLI release. PyPI `0.1.2`, installed by this wrapper, runs HTTP instead; use the [hosted npm client](#quick-start) or [Docker](#using-public-docker-image-recommended) for stdio until the Python package is aligned.
 
 The fastest way to get the MCP server on a Windows machine is via [Chocolatey](https://chocolatey.org/). The package is a thin wrapper that installs Python 3.10+ as a dependency and then installs `pinelabs-mcp-server` from PyPI, registering a `pinelabs-mcp` shim on `PATH`.
 
