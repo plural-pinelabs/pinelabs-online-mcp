@@ -210,6 +210,52 @@ describe("test command", () => {
     assert.match(output, /Discovered 1 tools/);
   });
 
+  it("ignores empty SSE priming events before discovery responses", async (t) => {
+    await serve(t, (req, res, message) => {
+      if (message.id === undefined) return false;
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      res.write("id: fixture-event\ndata: \n\n");
+      const result = message.method === "initialize" ? initialized : { tools: [tool] };
+      setImmediate(() => res.end(`data: ${JSON.stringify({ jsonrpc: "2.0", id: message.id, result })}\n\n`));
+      return true;
+    });
+    await testConnection();
+    assert.equal(exitCode, null);
+    assert.match(output, /MCP connection successful\. Discovered 1 tools/);
+  });
+
+  it("answers a server ping before completing discovery", async (t) => {
+    process.env.PINELABS_TOOL_ACCESS = "developer";
+    let discovery;
+    let discoveryId;
+    const { requests } = await serve(t, (req, res, message) => {
+      if (message.method === "tools/list") {
+        discovery = res;
+        discoveryId = message.id;
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.write('data: {"jsonrpc":"2.0","id":0,"method":"ping"}\n\n');
+        return true;
+      }
+      if (message.id === 0 && "result" in message) {
+        res.writeHead(202).end();
+        discovery.end(`data: ${JSON.stringify({ jsonrpc: "2.0", id: discoveryId, result: { tools: [tool] } })}\n\n`);
+        return true;
+      }
+      return false;
+    });
+    await testConnection();
+    assert.equal(exitCode, null);
+    assert.match(output, /MCP connection successful\. Discovered 1 tools/);
+    const reply = requests.find(({ message }) => message.id === 0 && "result" in message);
+    assert.ok(reply);
+    assert.deepEqual(reply.message, { jsonrpc: "2.0", id: 0, result: {} });
+    assert.equal(reply.headers["mcp-session-id"], "dummy-session");
+    assert.equal(reply.headers["mcp-protocol-version"], initialized.protocolVersion);
+    assert.equal(reply.headers["x-client-id"], CLIENT_ID);
+    assert.equal(reply.headers["x-client-secret"], CLIENT_SECRET);
+    assert.equal(reply.headers["x-pinelabs-tool-access"], "developer");
+  });
+
   for (const status of [401, 403]) {
     for (const stage of ["initialize", "tools/list"]) {
       it(`reports denied MCP access at ${stage} (HTTP ${status}) without leaking response bodies`, async (t) => {
