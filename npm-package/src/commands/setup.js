@@ -106,7 +106,7 @@ function _buildCodexToml(config, options = {}) {
   lines.push("[mcp_servers.pinelabs]");
   if (options.local) {
     lines.push('command = "node"');
-    lines.push(`args = ["${_getLocalCliPath()}"]`);
+    lines.push(`args = [${JSON.stringify(_getLocalCliPath())}]`);
   } else {
     lines.push('command = "npx"');
     lines.push('args = ["-y", "pinelabs-mcp"]');
@@ -133,7 +133,7 @@ function _mergeCodexToml(existingToml, newToml) {
   const sectionPattern = /\[mcp_servers\.pinelabs\][\s\S]*?(?=\n\[(?!mcp_servers\.pinelabs\.)|$)/;
   if (sectionPattern.test(existingToml)) {
     // Replace existing pinelabs section
-    return existingToml.replace(sectionPattern, newToml.trimEnd()).trimEnd() + "\n";
+    return existingToml.replace(sectionPattern, () => newToml.trimEnd()).trimEnd() + "\n";
   }
   // Append new section
   const separator = existingToml.endsWith("\n") ? "\n" : "\n\n";
@@ -181,8 +181,9 @@ async function setup(client, flags) {
         finalContent = _mergeCodexToml(existing, tomlContent);
 
         const backupPath = configPath + ".bak";
+        fs.chmodSync(configPath, 0o600);
+        if (fs.existsSync(backupPath)) fs.chmodSync(backupPath, 0o600);
         fs.copyFileSync(configPath, backupPath);
-        fs.chmodSync(backupPath, 0o600);
         log(`\n  Backup created: ${backupPath}`);
       } catch {
         throw new Error("Cannot read or back up the existing client configuration; no changes written.");
@@ -192,7 +193,6 @@ async function setup(client, flags) {
     const dir = path.dirname(configPath);
     fs.mkdirSync(dir, { recursive: true });
 
-    if (fs.existsSync(configPath)) fs.chmodSync(configPath, 0o600);
     fs.writeFileSync(configPath, finalContent, { mode: 0o600 });
 
     log(`\n  Pine Labs MCP configured for ${client}`);
@@ -223,8 +223,9 @@ async function setup(client, flags) {
       finalConfig = mergeConfig(existing, mcpConfig, client);
 
       const backupPath = configPath + ".bak";
+      fs.chmodSync(configPath, 0o600);
+      if (fs.existsSync(backupPath)) fs.chmodSync(backupPath, 0o600);
       fs.copyFileSync(configPath, backupPath);
-      fs.chmodSync(backupPath, 0o600);
       log(`\n  Backup created: ${backupPath}`);
     } catch {
       throw new Error("Cannot read or back up the existing client configuration; no changes written.");
@@ -234,7 +235,6 @@ async function setup(client, flags) {
   const dir = path.dirname(configPath);
   fs.mkdirSync(dir, { recursive: true });
 
-  if (fs.existsSync(configPath)) fs.chmodSync(configPath, 0o600);
   fs.writeFileSync(configPath, JSON.stringify(finalConfig, null, 2) + "\n", { mode: 0o600 });
 
   log(`\n  Pine Labs MCP configured for ${client}`);
