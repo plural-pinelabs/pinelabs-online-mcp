@@ -1,0 +1,58 @@
+{
+  "name": "pinelabs-mcp",
+  "version": "1.0.7",
+  "description": "Pine Labs hosted MCP proxy: 13 standard read-only tools; 55 with authenticated developer access.",
+  "main": "src/config.js",
+  "bin": {
+    "pinelabs-mcp": "./bin/cli.js"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:config": "node --test test/config.test.js",
+    "test:cli": "node --test test/cli.test.js",
+    "test:unit": "node --test test/args.test.js test/config-store.test.js test/configure.test.js test/setup.test.js test/test-cmd.test.js",
+    "prepack": "npm test",
+    "prepublishOnly": "npm test",
+    "start": "node bin/cli.js"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "pinelabs",
+    "plural",
+    "payments",
+    "payment-gateway",
+    "claude",
+    "cursor",
+    "vscode",
+    "ai-tools",
+    "fintech"
+  ],
+  "author": "Pine Labs",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/plural-pinelabs/pinelabs-online-mcp.git",
+    "directory": "npm-package"
+  },
+  "bugs": {
+    "url": "https://github.com/plural-pinelabs/pinelabs-online-mcp/issues"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "mcp-remote": "^0.1.38"
+  },
+  "homepage": "https://www.pinelabs.com/docs/online-payments/ai/mcp-server",
+  "mcpName": "io.github.plural-pinelabs/pinelabs-online-mcp"
+}
