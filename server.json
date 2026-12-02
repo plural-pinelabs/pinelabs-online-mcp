@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.plural-pinelabs/pinelabs-online-mcp",
   "title": "PineLabs Plural PG — Payment Gateway MCP Server",
-  "description": "Pine Labs payments: 13 read-only tools; 55 with authenticated merchant developer access.",
+  "description": "Hosted Pine Labs: 13 read-only / 55 authenticated developer tools. Docker: standalone toolset.",
   "version": "0.1.4",
   "websiteUrl": "https://www.pinelabs.com/docs/online-payments/ai/mcp-server",
   "repository": {
@@ -165,6 +165,41 @@
             "standard",
             "developer"
           ]
+        }
+      ]
+    },
+    {
+      "registryType": "oci",
+      "identifier": "pinelabs/mcp:latest",
+      "runtimeHint": "docker",
+      "transport": {
+        "type": "stdio"
+      },
+      "runtimeArguments": [
+        {
+          "type": "named",
+          "name": "-i"
+        }
+      ],
+      "environmentVariables": [
+        {
+          "name": "PINELABS_CLIENT_ID",
+          "description": "Pine Labs Client ID from your merchant dashboard",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "PINELABS_CLIENT_SECRET",
+          "description": "Pine Labs Client Secret from your merchant dashboard",
+          "isRequired": true,
+          "isSecret": true
+        },
+        {
+          "name": "PINELABS_ENV",
+          "description": "Target environment for API calls",
+          "isRequired": false,
+          "default": "uat",
+          "choices": ["uat", "prod"]
         }
       ]
     }
