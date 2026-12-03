@@ -130,10 +130,10 @@ function _buildCodexToml(config, options = {}) {
 function _mergeCodexToml(existingToml, newToml) {
   // Match the pinelabs section: from [mcp_servers.pinelabs] to the next
   // top-level section header or end of file
-  const sectionPattern = /\[mcp_servers\.pinelabs\][\s\S]*?(?=\n\[(?!mcp_servers\.pinelabs\.)|$)/;
+  const sectionPattern = /(^|\n)[ \t]*\[mcp_servers\.pinelabs\][\s\S]*?(?=\n[ \t]*\[(?!mcp_servers\.pinelabs\.)|$)/;
   if (sectionPattern.test(existingToml)) {
     // Replace existing pinelabs section
-    return existingToml.replace(sectionPattern, () => newToml.trimEnd()).trimEnd() + "\n";
+    return existingToml.replace(sectionPattern, (_match, prefix) => prefix + newToml.trimEnd()).trimEnd() + "\n";
   }
   // Append new section
   const separator = existingToml.endsWith("\n") ? "\n" : "\n\n";

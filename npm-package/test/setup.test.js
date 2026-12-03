@@ -192,6 +192,46 @@ describe("codex TOML generation", () => {
     assert.ok(merged.includes('PINELABS_CLIENT_ID = "abc"'));
   });
 
+  it("preserves commented Pine Labs examples when adding a server", () => {
+    const existing = [
+      'model = "o3"',
+      "",
+      "# [mcp_servers.pinelabs]",
+      '# command = "npx"',
+      "",
+      '[projects."/example"]',
+      'trust_level = "trusted"',
+      "",
+    ].join("\n");
+    const newToml = _buildCodexToml({ client_id: "dummy-id", client_secret: "dummy-secret", environment: "uat" });
+
+    assert.equal(_mergeCodexToml(existing, newToml), existing + "\n" + newToml);
+  });
+
+  for (const indent of ["", "  "]) {
+    it(`replaces an active Pine Labs section after a comment (${indent ? "indented" : "unindented"})`, () => {
+      const comments = '# [mcp_servers.pinelabs]\n# command = "example"\n';
+      const otherServer = `${indent}[mcp_servers.other]\ncommand = "other"\n`;
+      const existing = comments + "\n" + [
+        `${indent}[mcp_servers.pinelabs]`,
+        'command = "old"',
+        `${indent}[mcp_servers.pinelabs.env]`,
+        'PINELABS_CLIENT_ID = "old-id"',
+        "",
+        otherServer,
+      ].join("\n");
+      const newToml = _buildCodexToml({ client_id: "dummy-id", client_secret: "dummy-secret", environment: "uat" });
+      const merged = _mergeCodexToml(existing, newToml);
+
+      assert.ok(merged.startsWith(comments + "\n"));
+      assert.ok(merged.includes('\n[mcp_servers.pinelabs]\ncommand = "npx"\n'));
+      assert.ok(merged.includes('PINELABS_CLIENT_ID = "dummy-id"'));
+      assert.ok(!merged.includes('command = "old"'));
+      assert.ok(!merged.includes("old-id"));
+      assert.ok(merged.endsWith(otherServer));
+    });
+  }
+
   it("replaces existing pinelabs section in TOML", () => {
     const existing = [
       'model = "o3"',
