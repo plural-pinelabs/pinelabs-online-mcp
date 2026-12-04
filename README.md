@@ -133,7 +133,7 @@ The hosted Pine Labs MCP Server provides **13 standard read-only tools in Produc
 | Direct merchant credentials, standard profile | 13 read-only tools | Server-configured; 55 when legacy read aliases are enabled |
 | Direct merchant credentials, developer profile | 55 tools | 55 tools |
 
-The 55-tool profile includes compatibility aliases. Server filters can reduce the inventory, and underlying API permissions still apply. Use credentials issued for the selected environment. Claude Desktop connected through merchant credentials follows the direct-credentials profile.
+The 55-tool profile contains **13 standard tools, 26 additional actions, and 16 compatibility aliases**. Server filters can reduce the inventory, and underlying API permissions still apply. Use credentials issued for the selected environment. Claude Desktop connected through merchant credentials follows the direct-credentials profile.
 
 The npm package proxies the selected hosted endpoint; that server's `tools/list` response supplies the actual tool names and schemas. Hosted developer access requires the matching server deployment and either the `X-PineLabs-Tool-Access: developer` header or the updated npm client's `PINELABS_TOOL_ACCESS=developer` setting.
 
@@ -143,19 +143,19 @@ These are the **13 default Production tools**, also available to OAuth connectio
 
 | Tool | Description |
 |:-----|:------------|
-| `get_payment_link` | Retrieve payment-link details by a supported identifier or query. |
-| `get_order_details` | Retrieve order, payment, or refund details using the supported lookup or report options. |
-| `search_transaction` | Look up a transaction. |
-| `get_bin_details` | Retrieve BIN information. |
-| `get_settlement` | Retrieve settlement details or search settlements. |
-| `get_plans` | Retrieve subscription plans. |
-| `get_subscriptions` | Retrieve subscriptions. |
-| `get_presentation` | Retrieve subscription presentation details. |
-| `get_merchant_success_rate` | Retrieve merchant payment success-rate analytics. |
-| `get_api_documentation` | Retrieve documentation for a Pine Labs API. |
-| `list_plural_apis` | List supported Pine Labs APIs and descriptions. |
-| `detect_stack` | Identify a project's technology stack for integration guidance. |
-| `integrate_pinelabs_checkout` | Generate checkout integration guidance and code examples. |
+| `get_payment_link` | Retrieve payment-link status and details by ID or merchant reference, or list payment-link records for a merchant and date range. |
+| `get_order_details` | Retrieve an order and its payments, look up an order by merchant reference, or retrieve dated order/refund reports. |
+| `search_transaction` | Find a merchant transaction by transaction ID and summarize its status, amounts and available product IMEI status. |
+| `get_bin_details` | Look up card network, issuer, card type and OTP support using a 9–10 digit BIN/IIN prefix. |
+| `get_settlement` | Retrieve settlement details by UTR or list settlement records for a date range. |
+| `get_plans` | List and filter subscription plans, or retrieve one plan by its Pine Labs ID or merchant reference. |
+| `get_subscriptions` | List and filter subscriptions, or retrieve one subscription by its Pine Labs ID or merchant reference. |
+| `get_presentation` | Retrieve a subscription payment presentation by ID or reference, or list presentations for one subscription. |
+| `get_merchant_success_rate` | Retrieve the connected merchant’s transaction success rate over a specified time range of up to seven days. |
+| `get_api_documentation` | Retrieve reference documentation, available parsed API details and a documentation link for a supported API name. |
+| `list_plural_apis` | Search the API documentation catalogue and discover valid names for get_api_documentation. |
+| `detect_stack` | Identify a project’s language, backend, frontend and package manager from supplied file names and dependency manifests. |
+| `integrate_pinelabs_checkout` | Generate checkout integration templates and setup guidance for a supported project stack. |
 
 ## Standalone Tool Inventory
 
