@@ -157,6 +157,62 @@ These are the **13 default Production tools**, also available to OAuth connectio
 | `detect_stack` | Identify a project’s language, backend, frontend and package manager from supplied file names and dependency manifests. |
 | `integrate_pinelabs_checkout` | Generate checkout integration templates and setup guidance for a supported project stack. |
 
+### Developer operations
+
+The full hosted profile adds these **26 action tools** to the 13 standard tools above. They are available through developer access and the current full UAT IDE configuration, subject to server filters and merchant API permissions. They are excluded from the 13-tool OAuth and standard Production profiles. Confirm the intended details before financial changes or customer notifications.
+
+| Tool | Description |
+|:-----|:-----|
+| `create_payment_link` | Create a payment link for an approved amount and customer, using the requested notification settings. |
+| `cancel_payment_link` | Cancel a payment link that is still in CREATED status. |
+| `resend_payment_link_notification` | Resend an active payment link through its original customer notification channel. |
+| `create_order` | Create a checkout order and return the order details and available checkout URL. |
+| `capture_order` | Capture all or part of a previously pre-authorized order payment. |
+| `cancel_order` | Cancel a pre-authorized payment against an eligible order. |
+| `create_upi_intent_payment_with_qr` | Create an order and its UPI intent payment, returning available QR payment information. |
+| `create_refund` | Initiate a full or partial refund against an eligible order payment. |
+| `generate_otp` | Send a card-payment verification OTP to the customer’s registered mobile number. |
+| `resend_otp` | Resend a card-payment verification OTP to the registered mobile number. |
+| `update_payout` | Change the scheduled date/time of an existing payout in SCHEDULED status. |
+| `cancel_payout` | Cancel an existing payout that remains in SCHEDULED status. |
+| `create_plan` | Create a recurring-payment plan with an explicit billing frequency, amount, limit and expiry. |
+| `update_plan` | Update supported fields of an existing recurring-payment plan. |
+| `delete_plan` | Delete an existing subscription plan when permitted by the API. |
+| `create_subscription` | Create a UPI mandate subscription against an existing plan using a hosted customer-approval flow. |
+| `pause_subscription` | Pause an active subscription without cancelling it. |
+| `resume_subscription` | Resume a paused subscription when its current state permits resumption. |
+| `cancel_subscription` | Cancel an active subscription when permitted by its current state. |
+| `update_subscription` | Change a subscription’s plan or end date with a recorded reason. |
+| `create_presentation` | Create a dated payment request for an existing subscription. |
+| `delete_presentation` | Delete an eligible subscription payment presentation. |
+| `send_subscription_notification` | Send a pre-debit notification for an intended subscription payment. |
+| `create_debit` | Execute a subscription debit against an identified presentation. |
+| `create_merchant_retry` | Request a merchant retry for an eligible failed subscription debit. |
+| `logout` | End an existing Pine Labs dashboard session using securely supplied session context. |
+
+### Compatibility aliases
+
+These **16 read-only aliases** are included in the full 55-name profile and repeat existing capabilities. Prefer the consolidated tools for new integrations. The parameter shown below belongs to the consolidated tool; for example, `get_plan_by_id(plan_id=...)` maps to `get_plans(lookup_plan_id=...)`.
+
+| Alias | Description | Preferred tool and route |
+|:-----|:-----|:-----|
+| `get_payment_link_by_id` | Retrieve a payment link by its Pine Labs payment-link ID. | `get_payment_link` with `payment_link_id` |
+| `get_payment_link_by_merchant_reference` | Retrieve a payment link by the merchant’s own payment-link reference. | `get_payment_link` with `merchant_payment_link_reference` |
+| `get_payment_link_details` | Retrieve payment-link report records for a merchant and date range. | `get_payment_link` with `merchant_id` + `start_date` + `end_date` |
+| `get_order_by_order_id` | Retrieve an order by its Pine Labs order ID. | `get_order_details` with `order_id` |
+| `get_order_by_merchant_order_reference` | Retrieve an order by the merchant’s own order reference. | `get_order_details` with `merchant_order_reference` |
+| `fetch_order_payments` | Retrieve the payments associated with an order. | `get_order_details` with `order_id` + `payments_only=true` |
+| `get_refund_order_details` | Retrieve refund report records for a merchant and date range. | `get_order_details` with `merchant_id` + both dates + `record_type="refunds"` |
+| `get_card_details` | Look up card BIN/IIN information using a 9–10 digit prefix. | `get_bin_details` with `card_bin` |
+| `get_all_settlements` | List settlement records for a date range. | `get_settlement` with `start_date` + `end_date` |
+| `get_settlement_by_utr` | Retrieve settlement details and transactions by UTR. | `get_settlement` with `utr` |
+| `get_plan_by_id` | Retrieve one subscription plan by its Pine Labs plan ID. | `get_plans` with `lookup_plan_id` |
+| `get_plan_by_merchant_reference` | Retrieve one subscription plan by the merchant’s own plan reference. | `get_plans` with `merchant_plan_reference` |
+| `get_subscription_by_id` | Retrieve one subscription by its Pine Labs subscription ID. | `get_subscriptions` with `subscription_id` |
+| `get_subscription_by_merchant_reference` | Retrieve one subscription by the merchant’s own subscription reference. | `get_subscriptions` with `merchant_subscription_reference` |
+| `get_presentations_by_subscription_id` | List the payment presentations associated with a subscription. | `get_presentation` with `subscription_id` |
+| `get_presentation_by_merchant_reference` | Retrieve a payment presentation by the merchant’s own presentation reference. | `get_presentation` with `merchant_presentation_reference` |
+
 ## Standalone Tool Inventory
 
 The existing category tables below describe the **standalone Python server** in this repository. Published packages can have different tool inventories and entry points. These local tool names and registration rules are separate from the hosted 13/55 profiles above. The hosted developer profile excludes sensitive card-payment, OTP-submission, password-reset, payout-creation, and payout-read tools.
