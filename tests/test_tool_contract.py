@@ -52,5 +52,6 @@ async def test_all_published_schemas_and_descriptions_match_reference():
         assert tool.parameters == expected["parameters"], tool.name
         assert tool.description == expected["description"], tool.name
         assert (
-            tool.annotations.model_dump(exclude_none=True) == expected["annotations"]
+            tool.annotations.model_dump(by_alias=True, exclude_none=True)
+            == expected["annotations"]
         ), tool.name
