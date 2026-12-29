@@ -227,7 +227,7 @@ Each tool below is tagged with a **Type** indicating its access pattern and oper
 | **Write** | Creates or modifies resources and mutates server state. | `create_payment_link`, `create_order`, `update_plan` |
 | **Destructive** | Cancels, deletes, refunds, or moves money. Irreversible or financially impactful. **Should require explicit user confirmation in agent flows.** | `cancel_order`, `create_refund`, `create_payout`, `delete_plan` |
 
-> **Read-only mode:** The hosted standard Production and OAuth profiles enforce the 13-tool read-only inventory above. The standalone Python `--read-only` option only skips write-only toolsets; mixed toolsets can still contain writes, so it must not be used as an authorization boundary.
+> **Read-only mode:** The hosted standard Production and OAuth profiles enforce the 13-tool read-only inventory above. The standalone Python `--read-only` option exposes only its 29 approved read tools and rejects direct calls to action tools before any API request. With `--toolsets`, only approved reads from the selected groups remain available. This applies to both stdio and HTTP transports.
 
 ### Payment Links
 
@@ -787,7 +787,7 @@ Options:
   --env                 Environment: uat, prod (default: uat)
   --log-file            Path to log file
   --log-level           Log level: DEBUG, INFO, WARNING, ERROR
-  --read-only           Skip write-only toolsets (mixed toolsets can still contain writes)
+  --read-only           Expose only approved read tools; reject action tool calls
   --toolsets            Comma-separated list of toolsets to enable
 
 HTTP-only options:
@@ -818,7 +818,7 @@ A: Follow each tool's schema. Fields such as `amount_value` use integer paise: `
 A: The server supports `uat` (default) and `prod` environments. Set via `PINELABS_ENV` or `--env`.
 
 **Q: Can I restrict which tools are available?**
-A: Hosted standard Production and OAuth connections receive 13 read-only tools; direct merchant connections can explicitly request the 55-tool developer profile. For the standalone Python server, use `--toolsets` to select groups (e.g., `--toolsets payment_links,orders`). Its `--read-only` flag only skips write-only groups and does not enforce the hosted profile.
+A: Hosted standard Production and OAuth connections receive 13 read-only tools; direct merchant connections can explicitly request the 55-tool developer profile. For the standalone Python server, use `--toolsets` to select groups (e.g., `--toolsets payment_links,orders`). Add `--read-only` to expose only approved read tools within those groups and reject action tool calls. Without `--toolsets`, read-only mode exposes all 29 approved standalone read tools; this is separate from the hosted 13-tool profile. Newly added tools remain unavailable in read-only mode until explicitly approved in `READ_ONLY_TOOLS` in `pkg/pinelabs/tools.py`.
 
 **Q: Where can I find the full API reference?**
 A: Visit the [Pine Labs Developer Documentation](https://developer.pinelabsonline.com/docs/mcp-server-overview) for the complete API reference.
