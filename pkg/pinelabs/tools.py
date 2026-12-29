@@ -35,7 +35,7 @@ from pkg.pinelabs.success_rate import register_success_rate_tools
 
 # Toolset definitions: maps toolset name → (registrar, access_type)
 # access_type is "read", "write", or "readwrite".
-# In read_only mode, "write"-only toolsets are skipped entirely.
+# Read-only mode skips write-only groups, then filters individual tools below.
 _TOOLSETS: dict[str, dict] = {
     "payment_links": {
         "registrar": lambda mcp, client: register_payment_link_tools(mcp, client),
@@ -100,6 +100,41 @@ _TOOLSETS: dict[str, dict] = {
 }
 
 
+# Explicitly reviewed reads. New tools remain unavailable in read-only mode
+# until added here, including tools introduced into a mixed-access group.
+READ_ONLY_TOOLS: set[str] = {
+    "detect_stack",
+    "fetch_order_payments",
+    "get_all_settlements",
+    "get_api_documentation",
+    "get_card_details",
+    "get_merchant_success_rate",
+    "get_order_by_merchant_order_reference",
+    "get_order_by_order_id",
+    "get_order_details",
+    "get_payment_link_by_id",
+    "get_payment_link_by_merchant_reference",
+    "get_payment_link_details",
+    "get_payout_balance",
+    "get_payout_details",
+    "get_payout_payments",
+    "get_plan_by_id",
+    "get_plan_by_merchant_reference",
+    "get_plans",
+    "get_presentation",
+    "get_presentation_by_merchant_reference",
+    "get_presentations_by_subscription_id",
+    "get_refund_order_details",
+    "get_settlement_by_utr",
+    "get_subscription_by_id",
+    "get_subscription_by_merchant_reference",
+    "get_subscriptions",
+    "integrate_pinelabs_checkout",
+    "list_pinelabs_apis",
+    "search_transaction",
+}
+
+
 def register_all_tools(
     mcp: FastMCP,
     client: PineLabsClient,
@@ -112,7 +147,7 @@ def register_all_tools(
     Args:
         mcp: FastMCP server instance.
         client: PineLabsClient for API calls.
-        read_only: If True, skip write-only toolsets.
+        read_only: If True, expose and execute only approved read tools.
         enabled_toolsets: If set, only register these toolsets.
     """
     active = enabled_toolsets or list(_TOOLSETS.keys())
@@ -127,3 +162,8 @@ def register_all_tools(
             continue
 
         ts["registrar"](mcp, client)
+
+    if read_only:
+        # Apply after registration so mixed groups retain their reads while
+        # action tools are unavailable to both discovery and direct calls.
+        mcp.enable(names=READ_ONLY_TOOLS, components={"tool"}, only=True)
