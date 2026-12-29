@@ -31,14 +31,13 @@ ACTION_TOOLS = {
     "create_payment_link",
     "cancel_payment_link",
     "resend_payment_link_notification",
+    "logout",
     "cancel_order",
     "capture_order",
     "create_order",
     "create_upi_intent_payment_with_qr",
     "create_refund",
-    "create_card_payment",
     "generate_otp",
-    "submit_otp",
     "resend_otp",
     "create_plan",
     "update_plan",
@@ -53,7 +52,6 @@ ACTION_TOOLS = {
     "send_subscription_notification",
     "create_debit",
     "create_merchant_retry",
-    "create_payout",
     "update_payout",
     "cancel_payout",
 }
@@ -135,7 +133,15 @@ def connect(request, merchant_api, tmp_path):
     async def connection(*, read_only=True, toolsets=None):
         base = merchant_api["url"]
         if request.param == "stdio":
-            args = ["-m", "cli.pinelabs_mcp_server.main", "stdio", "--env", "uat"]
+            args = [
+                "-m",
+                "cli.pinelabs_mcp_server.main",
+                "stdio",
+                "--env",
+                "uat",
+                "--tool-access",
+                "developer",
+            ]
             if read_only:
                 args.append("--read-only")
             if toolsets is not None:
@@ -161,6 +167,7 @@ def connect(request, merchant_api, tmp_path):
                 yield client
         else:
             settings = Settings(
+                tool_access="developer",
                 client_id=CLIENT_ID,
                 client_secret=CLIENT_SECRET,
                 base_url=f"{base}/api",
@@ -215,6 +222,7 @@ async def test_read_only_intersects_selected_toolsets(connect, merchant_api):
     async with connect(toolsets=["orders"]) as client:
         names = {tool.name for tool in await client.list_tools()}
         assert names == {
+            "get_order_details",
             "get_order_by_order_id",
             "get_order_by_merchant_order_reference",
             "fetch_order_payments",
@@ -225,7 +233,7 @@ async def test_read_only_intersects_selected_toolsets(connect, merchant_api):
 async def test_normal_mode_still_allows_actions(connect, merchant_api):
     async with connect(read_only=False) as client:
         names = {tool.name for tool in await client.list_tools()}
-        assert len(names) == 57
+        assert len(names) == 55
         assert ACTION_TOOLS <= names
         result = await client.call_tool("cancel_order", {"order_id": ORDER_ID})
         assert not result.is_error
@@ -236,9 +244,12 @@ async def test_normal_mode_still_allows_actions(connect, merchant_api):
     ]
 
 
-async def test_new_unreviewed_tool_is_unavailable_in_read_only():
+@pytest.mark.parametrize("selected", [None, ["payouts"]])
+async def test_new_unreviewed_tool_is_unavailable_in_read_only(selected):
     mcp = new_pinelabs_mcp_server(
-        Settings(client_id=CLIENT_ID, client_secret=CLIENT_SECRET), read_only=True
+        Settings(client_id=CLIENT_ID, client_secret=CLIENT_SECRET),
+        read_only=True,
+        enabled_toolsets=selected,
     )
     calls = []
 

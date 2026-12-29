@@ -1,6 +1,7 @@
 """Tests for config.py — Settings and Environment."""
 
 import os
+import pytest
 from unittest.mock import patch
 
 
@@ -24,10 +25,14 @@ class TestBaseURLs:
 
 
 class TestSettings:
-    @patch.dict(os.environ, {
-        "PINELABS_ENV": "uat",
-        "LOG_LEVEL": "debug",
-    }, clear=True)
+    @patch.dict(
+        os.environ,
+        {
+            "PINELABS_ENV": "uat",
+            "LOG_LEVEL": "debug",
+        },
+        clear=True,
+    )
     def test_uat_settings(self):
         s = Settings()
         assert s.environment == Environment.UAT
@@ -40,16 +45,24 @@ class TestSettings:
         assert s.environment == Environment.PROD
         assert s.base_url == BASE_URLS[Environment.PROD]
 
-    @patch.dict(os.environ, {
-        "PINELABS_ENV": "invalid_env_value",
-    }, clear=True)
+    @patch.dict(
+        os.environ,
+        {
+            "PINELABS_ENV": "invalid_env_value",
+        },
+        clear=True,
+    )
     def test_invalid_env_falls_back_to_uat(self):
         s = Settings()
         assert s.environment == Environment.UAT
 
-    @patch.dict(os.environ, {
-        "PINELABS_BASE_URL": "https://custom.url/api",
-    }, clear=False)
+    @patch.dict(
+        os.environ,
+        {
+            "PINELABS_BASE_URL": "https://custom.url/api",
+        },
+        clear=False,
+    )
     def test_custom_base_url_override(self):
         s = Settings()
         assert s.base_url == "https://custom.url/api"
@@ -91,3 +104,27 @@ class TestSettings:
         assert s.client_id == "my-id"
         assert s.client_secret == "my-secret"
         assert s.environment == Environment.PROD
+
+
+@pytest.mark.parametrize("environment", ["uat", "prod"])
+@pytest.mark.parametrize("profile", ["standard", "developer"])
+def test_explicit_tool_profiles(environment, profile):
+    settings = Settings(environment=environment, tool_access=profile)
+    assert settings.tool_access == profile
+
+
+@pytest.mark.parametrize("profile", ["all", "", "developer,standard"])
+def test_invalid_tool_profile_fails_startup(profile):
+    with pytest.raises(ValueError, match="PINELABS_TOOL_ACCESS"):
+        Settings(tool_access=profile)
+
+
+def test_legacy_alias_switch_is_ignored_in_production(monkeypatch):
+    monkeypatch.setenv("ENABLE_LEGACY_READ_ALIASES", "true")
+    assert Settings(environment="uat").enable_legacy_read_aliases is True
+    assert Settings(environment="prod").enable_legacy_read_aliases is False
+
+
+def test_default_profile_is_standard(monkeypatch):
+    monkeypatch.delenv("PINELABS_TOOL_ACCESS", raising=False)
+    assert Settings().tool_access == "standard"

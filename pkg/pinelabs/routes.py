@@ -131,3 +131,6 @@ MCP_PAYOUT_DETAILS = "/mcp/v1/payout/details"
 # Success Rate  (/mcp/v1/merchant/...)
 # ---------------------------------------------------------------------------
 SUCCESS_RATE = "/mcp/v1/merchant/transactions/success-rate"
+
+# Public dashboard session management (separate from merchant API tokens).
+DASHBOARD_LOGOUT = "/api/v1/dashboard/auth/merchant/user/logout"

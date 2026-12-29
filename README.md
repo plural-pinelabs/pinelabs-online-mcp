@@ -213,146 +213,69 @@ These **16 read-only aliases** are included in the full 55-name profile and repe
 | `get_presentations_by_subscription_id` | List the payment presentations associated with a subscription. | `get_presentation` with `subscription_id` |
 | `get_presentation_by_merchant_reference` | Retrieve a payment presentation by the merchant’s own presentation reference. | `get_presentation` with `merchant_presentation_reference` |
 
-## Standalone Tool Inventory
+## Standalone Python Tool Profiles
 
-The existing category tables below describe the **standalone Python server** in this repository. Published packages can have different tool inventories and entry points. These local tool names and registration rules are separate from the hosted 13/55 profiles above. The hosted developer profile excludes sensitive card-payment, OTP-submission, password-reset, payout-creation, and payout-read tools.
+The Python server uses the same approved public tool names, input schemas and
+profile rules as the hosted contract described above. Python and npm are separate
+distributions: npm forwards requests to the hosted MCP server; Python runs the
+API handlers locally. The npm package does not contain this Python source.
 
-### Tool Type Legend
+| Python configuration | Available tools |
+|:--|--:|
+| Production, standard profile | 13 canonical reads |
+| UAT, standard profile | 39: canonical reads and approved actions |
+| UAT standard with `ENABLE_LEGACY_READ_ALIASES=true` | 55, including compatibility aliases |
+| Explicit developer profile, either environment | 55 |
+| Standard Production with `--read-only` | 13 |
+| Developer profile with `--read-only` | 29: canonical reads and compatibility aliases |
 
-Each tool below is tagged with a **Type** indicating its access pattern and operational risk. This helps you reason about which tools are safe in read-only deployments and which require explicit user confirmation in autonomous (agentic) flows.
+Additional `--toolsets` selection can only narrow a profile. In Production,
+`ENABLE_LEGACY_READ_ALIASES` does not expand the standard profile. In UAT,
+read-only standard mode exposes 13 reads, or 29 when aliases are enabled.
 
-| Type | Meaning | Examples |
-|:-----|:--------|:---------|
-| **Read** | Fetches or queries data only. | `get_order_by_order_id`, `get_all_settlements`, `list_plural_apis` |
-| **Write** | Creates or modifies resources and mutates server state. | `create_payment_link`, `create_order`, `update_plan` |
-| **Destructive** | Cancels, deletes, refunds, or moves money. Irreversible or financially impactful. **Should require explicit user confirmation in agent flows.** | `cancel_order`, `create_refund`, `create_payout`, `delete_plan` |
+Use `--tool-access standard|developer` or `PINELABS_TOOL_ACCESS` to select the
+startup profile (default: `standard`). These are trusted server settings, not
+permissions granted by a tool-call argument. Both stdio and HTTP use the same
+filter, and direct calls to unavailable tools are rejected before any API request.
 
-> **Read-only mode:** The hosted standard Production and OAuth profiles enforce the 13-tool read-only inventory above. The standalone Python `--read-only` option exposes only its 29 approved read tools and rejects direct calls to action tools before any API request. With `--toolsets`, only approved reads from the selected groups remain available. This applies to both stdio and HTTP transports.
+Supply merchant credentials through secure environment configuration, then run:
 
-### Payment Links
+```bash
+# Standard Production reads.
+python -m cli.pinelabs_mcp_server.main stdio --env prod
 
+# Full current tool contract with merchant-authorized actions.
+python -m cli.pinelabs_mcp_server.main stdio --env prod --tool-access developer
 
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `create_payment_link` | Write | Create a new payment link for collecting payments | [Payment Link - Create](https://developer.pinelabsonline.com/reference/payment-link-create) |
-| `get_payment_link_by_id` | Read | Fetch a payment link by its payment link ID | [Payment Link - Get by ID](https://developer.pinelabsonline.com/reference/payment-link-get-by-payment-link-id) |
-| `get_payment_link_by_merchant_reference` | Read | Fetch a payment link by its merchant payment link reference | [Payment Link - Get by Reference](https://developer.pinelabsonline.com/reference/payment-link-get-by-merchant-payment-link-reference) |
-| `cancel_payment_link` | Destructive | Cancel an active payment link | [Payment Link - Cancel](https://developer.pinelabsonline.com/reference/payment-link-cancel) |
-| `resend_payment_link_notification` | Write | Resend a payment link notification to the customer | [Payment Link - Resend](https://developer.pinelabsonline.com/reference/payment-link-resend) |
+# Developer-compatible reads, without any action tools.
+python -m cli.pinelabs_mcp_server.main stdio --env uat --tool-access developer --read-only
+```
 
-### Orders
+### Python 0.2.0 migration
 
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `get_order_by_order_id` | Read | Retrieve order details by order ID | [Order - Get by ID](https://developer.pinelabsonline.com/reference/orders-get-by-order-id) |
-| `get_order_by_merchant_order_reference` | Read | Retrieve order details by merchant order reference | [Order - Get by Merchant Reference](https://developer.pinelabsonline.com/reference/orders-get-by-merchant-order-reference) |
-| `capture_order` | Write | Capture a previously authorized payment against an order | [Order - Capture](https://developer.pinelabsonline.com/reference/orders-capture) |
-| `cancel_order` | Destructive | Cancel a pre-authorized payment against an order | [Order - Cancel](https://developer.pinelabsonline.com/reference/orders-cancel) |
-| `fetch_order_payments` | Read | Fetch all payment attempts associated with an order | [Order - Get Payments](https://developer.pinelabsonline.com/reference/orders-get-payments) |
+These interfaces require Python package 0.2.0 or the corresponding source checkout.
+Existing Python users should select the appropriate profile explicitly when
+migrating from the former unrestricted standalone inventory.
 
-### Checkout Orders
+- Use `get_payment_link`, `get_order_details`, `get_settlement`, `get_plans`,
+  `get_subscriptions` and `get_presentation` for the consolidated lookups.
+- Use `list_plural_apis` instead of the old standalone `list_pinelabs_apis` name.
+- `get_bin_details` and the `get_card_details` compatibility alias accept
+  `card_bin` containing exactly 9–10 digits. Never provide a full PAN, CVV or OTP.
+- The 16 compatibility aliases listed above require a profile that permits them.
+- Payout reads, card-payment submission, OTP submission, payout creation and
+  password reset are not part of the approved public contract.
+- Subscription creation uses the hosted UPI redirect approval flow; bank-account
+  details and payment credentials are not collected as tool parameters.
+- `logout` needs an existing dashboard session supplied securely by the client.
+  Merchant API credentials do not automatically supply that session.
 
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `create_order` | Write | Create a new checkout order and generate a checkout link | [Order - Create](https://developer.pinelabsonline.com/reference/orders-create) |
+The versioned contract is `pkg/pinelabs/tool_contract.json`. New tools are
+unavailable until explicitly included in the approved contract. Contract tests
+compare the real published schemas, not just tool counts. The standalone response
+format remains JSON strings; applications should not assume byte-for-byte
+identity with hosted response formatting.
 
-### Card Payments
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `create_card_payment` | Write | Create a server-to-server card payment against an order | [Card Payment - Create](https://developer.pinelabsonline.com/reference/payments-create-card-payment) |
-| `get_card_details` | Read | Retrieve card details (BIN, network, type) for a card number | [Card Details - Get](https://developer.pinelabsonline.com/reference/get-card-details) |
-
-### OTP
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `generate_otp` | Write | Generate an OTP for a card payment authentication flow | [OTP - Generate](https://developer.pinelabsonline.com/reference/generate-otp) |
-| `submit_otp` | Write | Submit an OTP to complete a card payment authentication | [OTP - Submit](https://developer.pinelabsonline.com/reference/submit-otp) |
-| `resend_otp` | Write | Resend an OTP for a card payment authentication | [OTP - Resend](https://developer.pinelabsonline.com/reference/resend-otp) |
-
-### Refunds
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `create_refund` | Destructive | Initiate a full or partial refund against a captured payment | [Refund - Create](https://developer.pinelabsonline.com/reference/refund-create) |
-
-### Settlements
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `get_all_settlements` | Read | Retrieve all settlements for the merchant within a date range | [Settlements - Get All](https://developer.pinelabsonline.com/reference/get-all-settlements) |
-| `get_settlement_by_utr` | Read | Retrieve a specific settlement by its UTR (Unique Transaction Reference) | [Settlement - Get by UTR](https://developer.pinelabsonline.com/reference/get-settlement-by-utr) |
-
-### Payouts
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `create_payout` | Destructive | Create a payout to disburse funds to a beneficiary (moves money) | [Payout - Create](https://developer.pinelabsonline.com/reference/create-payout) |
-| `get_payout_details` | Read | Retrieve details of a payout by payout ID | [Payout - Get](https://developer.pinelabsonline.com/reference/get-payout) |
-| `get_payout_payments` | Read | List payments associated with a payout | [Payout - Get Payments](https://developer.pinelabsonline.com/reference/get-payout-payments) |
-| `get_payout_balance` | Read | Retrieve the available payout balance for the merchant | [Payout - Get Balance](https://developer.pinelabsonline.com/reference/get-payout-balance) |
-| `update_payout` | Write | Update an existing payout request | [Payout - Update](https://developer.pinelabsonline.com/reference/update-payout) |
-| `cancel_payout` | Destructive | Cancel a pending payout request | [Payout - Cancel](https://developer.pinelabsonline.com/reference/cancel-payout) |
-
-### Subscriptions
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `create_plan` | Write | Create a new subscription plan | [Plan - Create](https://developer.pinelabsonline.com/reference/create-plan) |
-| `get_plans` | Read | Retrieve subscription plans | [Plan - Get All](https://developer.pinelabsonline.com/reference/get-all-plans) |
-| `get_plan_by_id` | Read | Retrieve a subscription plan by plan ID | [Plan - Get Specific](https://developer.pinelabsonline.com/reference/get-specific-plan) |
-| `get_plan_by_merchant_reference` | Read | Retrieve a plan by merchant plan reference | [Plan - Get Specific](https://developer.pinelabsonline.com/reference/get-specific-plan) |
-| `update_plan` | Write | Update an existing subscription plan | [Plan - Update](https://developer.pinelabsonline.com/reference/update-plan) |
-| `delete_plan` | Destructive | Delete a subscription plan | [Plan - Delete](https://developer.pinelabsonline.com/reference/delete-plan) |
-| `create_subscription` | Write | Create a new subscription against a plan | [Subscription - Create](https://developer.pinelabsonline.com/reference/create-subscription) |
-| `get_subscriptions` | Read | Retrieve subscriptions | [Subscription - Get All](https://developer.pinelabsonline.com/reference/get-all-subscriptions) |
-| `get_subscription_by_id` | Read | Retrieve a subscription by subscription ID | [Subscription - Get Specific](https://developer.pinelabsonline.com/reference/get-specific-subscription) |
-| `get_subscription_by_merchant_reference` | Read | Retrieve a subscription by merchant reference | [Subscription - Get Specific](https://developer.pinelabsonline.com/reference/get-specific-subscription) |
-| `pause_subscription` | Write | Pause an active subscription | [Subscription - Pause](https://developer.pinelabsonline.com/reference/pause-subscription) |
-| `resume_subscription` | Write | Resume a paused subscription | [Subscription - Resume](https://developer.pinelabsonline.com/reference/resume-subscription) |
-| `cancel_subscription` | Destructive | Cancel an active subscription | [Subscription - Cancel](https://developer.pinelabsonline.com/reference/cancel-subscription) |
-| `update_subscription` | Write | Update an existing subscription | [Subscription - Update](https://developer.pinelabsonline.com/reference/update-subscription) |
-| `create_presentation` | Write | Create a presentation (payment request) for a subscription | [Presentation - Create](https://developer.pinelabsonline.com/reference/create-presentation) |
-| `get_presentation` | Read | Retrieve a presentation by presentation ID | [Presentation - Get](https://developer.pinelabsonline.com/reference/get-presentation) |
-| `delete_presentation` | Destructive | Delete a presentation | [Presentation - Delete](https://developer.pinelabsonline.com/reference/delete-presentation) |
-| `get_presentations_by_subscription_id` | Read | Retrieve all presentations for a subscription | [Presentation - Get by Subscription](https://developer.pinelabsonline.com/reference/get-presentation-by-subscription-id) |
-| `get_presentation_by_merchant_reference` | Read | Retrieve a presentation by merchant reference | [Presentation - Get](https://developer.pinelabsonline.com/reference/get-presentation) |
-| `send_subscription_notification` | Write | Send a pre-debit notification for a subscription | [Presentation - Create](https://developer.pinelabsonline.com/reference/create-presentation) |
-| `create_debit` | Destructive | Execute a debit (payment collection) against a subscription | [Presentation - Create](https://developer.pinelabsonline.com/reference/create-presentation) |
-| `create_merchant_retry` | Write | Retry mandate execution for a failed debit (max 3 retries) | [Merchant Retry](https://developer.pinelabsonline.com/reference/create-merchant-retry) |
-
-### UPI Payments
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `create_upi_intent_payment_with_qr` | Write | Create a UPI intent payment with QR code for instant collection | [UPI Intent QR](https://developer.pinelabsonline.com/reference/create-intent-payment-with-qr-image) |
-
-### Reports and Transaction Search
-
-| Tool | Type | Description | API Reference |
-|:-----|:-----|:------------|:--------------|
-| `get_payment_link_details` | Read | Fetch payment link details within a date range | [API Docs](https://developer.pinelabsonline.com/docs/mcp-server-overview) |
-| `get_order_details` | Read | Fetch order details within a date range | [API Docs](https://developer.pinelabsonline.com/docs/mcp-server-overview) |
-| `get_refund_order_details` | Read | Fetch refund order details within a date range | [API Docs](https://developer.pinelabsonline.com/docs/mcp-server-overview) |
-| `search_transaction` | Read | Search for a transaction by transaction ID | [API Docs](https://developer.pinelabsonline.com/docs/mcp-server-overview) |
-
-### Developer Tools
-
-| Tool | Type | Description |
-|:-----|:-----|:------------|
-| `get_api_documentation` | Read | Fetch Pine Labs API documentation for a specific API |
-| `list_plural_apis` | Read | List all available Pine Labs (Plural) APIs with descriptions |
-| `detect_stack` | Read | Detect the technology stack of the current project to tailor integration guidance |
-| `integrate_pinelabs_checkout` | Read | Generate stack-aware code snippets and integration guidance for Pine Labs Checkout |
-
-### Merchant Analytics
-
-| Tool | Type | Description |
-|:-----|:-----|:------------|
-| `get_merchant_success_rate` | Read | Fetch transaction success rate for the merchant over a date range |
-
----
 
 ## Use Cases
 
@@ -532,7 +455,7 @@ Deploy the MCP server on your own infrastructure for full control over the runti
 
 ### Install on Windows (Chocolatey)
 
-> **Compatibility:** The stdio examples below require a matching standalone CLI release. PyPI `0.1.2`, installed by this wrapper, runs HTTP instead; use the [hosted npm client](#quick-start) or [Docker](#using-public-docker-image-recommended) for stdio until the Python package is aligned.
+> **Compatibility:** The stdio examples below require a matching standalone CLI release. These examples describe Python 0.2.0 or the matching source checkout. Verify the Python version installed by the wrapper before using these profile options; the [hosted npm client](#quick-start) is a separate distribution.
 
 The fastest way to get the MCP server on a Windows machine is via [Chocolatey](https://chocolatey.org/). The package is a thin wrapper that installs Python 3.10+ as a dependency and then installs `pinelabs-mcp-server` from PyPI, registering a `pinelabs-mcp` shim on `PATH`.
 
@@ -787,7 +710,8 @@ Options:
   --env                 Environment: uat, prod (default: uat)
   --log-file            Path to log file
   --log-level           Log level: DEBUG, INFO, WARNING, ERROR
-  --read-only           Expose only approved read tools; reject action tool calls
+  --read-only           Keep only approved reads within the selected profile
+  --tool-access         standard or developer (default: standard)
   --toolsets            Comma-separated list of toolsets to enable
 
 HTTP-only options:
@@ -818,7 +742,7 @@ A: Follow each tool's schema. Fields such as `amount_value` use integer paise: `
 A: The server supports `uat` (default) and `prod` environments. Set via `PINELABS_ENV` or `--env`.
 
 **Q: Can I restrict which tools are available?**
-A: Hosted standard Production and OAuth connections receive 13 read-only tools; direct merchant connections can explicitly request the 55-tool developer profile. For the standalone Python server, use `--toolsets` to select groups (e.g., `--toolsets payment_links,orders`). Add `--read-only` to expose only approved read tools within those groups and reject action tool calls. Without `--toolsets`, read-only mode exposes all 29 approved standalone read tools; this is separate from the hosted 13-tool profile. Newly added tools remain unavailable in read-only mode until explicitly approved in `READ_ONLY_TOOLS` in `pkg/pinelabs/tools.py`.
+A: Use the standard or developer profile, then optionally narrow it using `--toolsets` and `--read-only`. Python follows the [profile matrix](#standalone-python-tool-profiles); for example, Production standard exposes 13 reads and explicit developer access exposes 55 tools, narrowed to 29 reads by `--read-only`. Newly added tools remain unavailable until approved in the versioned public contract.
 
 **Q: Where can I find the full API reference?**
 A: Visit the [Pine Labs Developer Documentation](https://developer.pinelabsonline.com/docs/mcp-server-overview) for the complete API reference.

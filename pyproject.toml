@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pinelabs-mcp-server"
-version = "0.1.2"
+version = "0.2.0"
 description = "Official Pine Labs MCP Server for Pine Labs payment APIs."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -45,8 +45,16 @@ dev = [
 [project.scripts]
 pinelabs-mcp-server = "cli.pinelabs_mcp_server.main:main"
 
+[project.urls]
+Homepage = "https://github.com/plural-pinelabs/pinelabs-online-mcp"
+Repository = "https://github.com/plural-pinelabs/pinelabs-online-mcp"
+Issues = "https://github.com/plural-pinelabs/pinelabs-online-mcp/issues"
+
 [tool.setuptools]
 include-package-data = true
+
+[tool.setuptools.package-data]
+"pkg.pinelabs" = ["tool_contract.json"]
 
 [tool.setuptools.packages.find]
 include = ["cli*", "pkg*"]
