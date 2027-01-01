@@ -10,6 +10,7 @@ from pkg.pinelabs.server import new_pinelabs_mcp_server
 class TestNewPineLabsMCPServer:
     def test_creates_fastmcp_instance(self):
         settings = Settings(
+            tool_access="developer",
             client_id="test-id",
             client_secret="test-secret",
         )
@@ -19,14 +20,16 @@ class TestNewPineLabsMCPServer:
 
     def test_tools_are_registered(self):
         settings = Settings(
+            tool_access="developer",
             client_id="test-id",
             client_secret="test-secret",
         )
         mcp = new_pinelabs_mcp_server(settings)
         tools = asyncio.run(mcp.list_tools())
         tool_names = [t.name for t in tools]
-        assert len(tool_names) == 57
+        assert len(tool_names) == 55
         expected_tools = [
+            "get_payment_link",
             "create_payment_link",
             "get_payment_link_by_id",
             "get_payment_link_by_merchant_reference",
@@ -46,6 +49,7 @@ class TestNewPineLabsMCPServer:
 
     def test_read_only_mode(self):
         settings = Settings(
+            tool_access="developer",
             client_id="test-id",
             client_secret="test-secret",
         )
@@ -60,11 +64,16 @@ class TestNewPineLabsMCPServer:
         [
             (
                 "payment_links",
-                {"get_payment_link_by_id", "get_payment_link_by_merchant_reference"},
+                {
+                    "get_payment_link",
+                    "get_payment_link_by_id",
+                    "get_payment_link_by_merchant_reference",
+                },
             ),
             (
                 "orders",
                 {
+                    "get_order_details",
                     "get_order_by_order_id",
                     "get_order_by_merchant_order_reference",
                     "fetch_order_payments",
@@ -84,13 +93,15 @@ class TestNewPineLabsMCPServer:
                     "get_presentation_by_merchant_reference",
                 },
             ),
-            ("payouts", {"get_payout_payments", "get_payout_balance"}),
+            ("payouts", set()),
         ],
     )
     def test_read_only_preserves_reads_in_selected_mixed_toolset(
         self, toolset, expected
     ):
-        settings = Settings(client_id="test-id", client_secret="test-secret")
+        settings = Settings(
+            tool_access="developer", client_id="test-id", client_secret="test-secret"
+        )
         mcp = new_pinelabs_mcp_server(
             settings, read_only=True, enabled_toolsets=[toolset]
         )
@@ -99,12 +110,14 @@ class TestNewPineLabsMCPServer:
 
     def test_enabled_toolsets_filter(self):
         settings = Settings(
+            tool_access="developer",
             client_id="test-id",
             client_secret="test-secret",
         )
         mcp = new_pinelabs_mcp_server(settings, enabled_toolsets=["payment_links"])
         names = {tool.name for tool in asyncio.run(mcp.list_tools())}
         assert names == {
+            "get_payment_link",
             "create_payment_link",
             "get_payment_link_by_id",
             "get_payment_link_by_merchant_reference",

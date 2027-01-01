@@ -8,6 +8,7 @@ Respects read_only mode and enabled_toolsets filtering.
 from __future__ import annotations
 
 from fastmcp import FastMCP
+from fastmcp.tools.function_tool import FunctionTool
 
 from pkg.pinelabs.client import PineLabsClient
 
@@ -100,39 +101,21 @@ _TOOLSETS: dict[str, dict] = {
 }
 
 
-# Explicitly reviewed reads. New tools remain unavailable in read-only mode
-# until added here, including tools introduced into a mixed-access group.
-READ_ONLY_TOOLS: set[str] = {
-    "detect_stack",
-    "fetch_order_payments",
-    "get_all_settlements",
-    "get_api_documentation",
-    "get_card_details",
-    "get_merchant_success_rate",
-    "get_order_by_merchant_order_reference",
-    "get_order_by_order_id",
-    "get_order_details",
-    "get_payment_link_by_id",
-    "get_payment_link_by_merchant_reference",
-    "get_payment_link_details",
-    "get_payout_balance",
-    "get_payout_details",
-    "get_payout_payments",
-    "get_plan_by_id",
-    "get_plan_by_merchant_reference",
-    "get_plans",
-    "get_presentation",
-    "get_presentation_by_merchant_reference",
-    "get_presentations_by_subscription_id",
-    "get_refund_order_details",
-    "get_settlement_by_utr",
-    "get_subscription_by_id",
-    "get_subscription_by_merchant_reference",
-    "get_subscriptions",
-    "integrate_pinelabs_checkout",
-    "list_pinelabs_apis",
-    "search_transaction",
-}
+class _ToolDefinitions:
+    """Collect implementation handlers before publishing the selected contract."""
+
+    def __init__(self):
+        self.group = ""
+        self.definitions = {}
+
+    def tool(self, *, name, description, **_kwargs):
+        def capture(fn):
+            groups = set(self.definitions.get(name, {}).get("groups", ()))
+            groups.add(self.group)
+            self.definitions[name] = {"fn": fn, "groups": groups}
+            return fn
+
+        return capture
 
 
 def register_all_tools(
@@ -141,29 +124,78 @@ def register_all_tools(
     *,
     read_only: bool = False,
     enabled_toolsets: list[str] | None = None,
+    settings=None,
+    subscription_client=None,
+    payout_client=None,
 ) -> None:
-    """Register all Pine Labs tools onto the MCP server.
+    """Publish the approved contract for the environment and startup profile.
 
-    Args:
-        mcp: FastMCP server instance.
-        client: PineLabsClient for API calls.
-        read_only: If True, expose and execute only approved read tools.
-        enabled_toolsets: If set, only register these toolsets.
+    Toolset selection and read-only mode can only narrow the profile. The
+    profile is trusted server configuration, never a tool-call argument.
     """
-    active = enabled_toolsets or list(_TOOLSETS.keys())
+    from pkg.pinelabs.config import Settings, Environment
+    from pkg.pinelabs.tool_contract import (
+        TOOL_CONTRACT,
+        STANDARD_TOOLS,
+        DEVELOPER_TOOLS,
+        READ_ONLY_TOOLS,
+        describe_schema,
+    )
+    from pkg.pinelabs.tool_facades import register_current_tools
 
-    for name in active:
-        ts = _TOOLSETS.get(name)
-        if ts is None:
-            continue
+    settings = settings or Settings()
+    registry = _ToolDefinitions()
+    for group, definition in _TOOLSETS.items():
+        registry.group = group
+        product_client = (
+            subscription_client
+            if group == "subscriptions"
+            else payout_client
+            if group == "payouts"
+            else client
+        )
+        definition["registrar"](registry, product_client or client)
+    register_current_tools(registry, client, settings)
 
-        # In read_only mode, skip write-only toolsets entirely.
-        if read_only and ts["access"] == "write":
-            continue
-
-        ts["registrar"](mcp, client)
-
+    allowed = set(STANDARD_TOOLS)
+    if settings.tool_access == "developer":
+        allowed = set(DEVELOPER_TOOLS)
+    elif settings.environment == Environment.UAT:
+        allowed.update(
+            name for name, item in TOOL_CONTRACT.items() if item["operation"] != "read"
+        )
+        if settings.enable_legacy_read_aliases:
+            allowed.update(READ_ONLY_TOOLS)
     if read_only:
-        # Apply after registration so mixed groups retain their reads while
-        # action tools are unavailable to both discovery and direct calls.
-        mcp.enable(names=READ_ONLY_TOOLS, components={"tool"}, only=True)
+        allowed.intersection_update(READ_ONLY_TOOLS)
+
+    selected_groups = set(enabled_toolsets or [*_TOOLSETS, "auth"])
+    published = set()
+    for name, implementation in registry.definitions.items():
+        if name not in allowed or not implementation["groups"] & selected_groups:
+            continue
+        contract = TOOL_CONTRACT[name]
+        operation = contract["operation"]
+        annotations = contract.get(
+            "annotations",
+            {
+                "readOnlyHint": operation == "read",
+                "destructiveHint": operation == "destructive",
+                "idempotentHint": operation == "read",
+                "openWorldHint": True,
+            },
+        )
+        tool = FunctionTool.from_function(
+            implementation["fn"],
+            name=name,
+            description=contract["description"],
+            annotations=annotations,
+        )
+        tool.parameters = describe_schema(tool.parameters, contract["parameters"])
+        mcp.add_tool(tool)
+        published.add(name)
+    # Also protect tools added after this initial registration.
+    if published:
+        mcp.enable(names=published, components={"tool"}, only=True)
+    else:
+        mcp.disable(components={"tool"})

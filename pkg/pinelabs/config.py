@@ -48,10 +48,7 @@ DOCS_BASE_URL: str = os.getenv(
 # Override via PINELABS_ALLOWED_IMAGE_DOMAINS (comma-separated).
 # ---------------------------------------------------------------------------
 _DEFAULT_ALLOWED_IMAGE_DOMAINS = (
-    "pinepg.in,"
-    "pluralpay.in,"
-    "amazonaws.com,"
-    "s3.ap-south-1.amazonaws.com"
+    "pinepg.in,pluralpay.in,amazonaws.com,s3.ap-south-1.amazonaws.com"
 )
 ALLOWED_IMAGE_DOMAINS: frozenset[str] = frozenset(
     d.strip()
@@ -105,10 +102,12 @@ class Settings:
             os.getenv("LOG_FILE", ""),
         )
 
-        self.http_timeout: float = float(overrides.get(
-            "http_timeout",
-            os.getenv("HTTP_TIMEOUT", "30.0"),
-        ))
+        self.http_timeout: float = float(
+            overrides.get(
+                "http_timeout",
+                os.getenv("HTTP_TIMEOUT", "30.0"),
+            )
+        )
 
         self.token_url: str = overrides.get(
             "token_url",
@@ -122,6 +121,23 @@ class Settings:
             "docs_base_url",
             DOCS_BASE_URL,
         )
+
+        self.tool_access = overrides.get(
+            "tool_access", os.getenv("PINELABS_TOOL_ACCESS", "standard")
+        ).lower()
+        if self.tool_access not in {"standard", "developer"}:
+            raise ValueError("PINELABS_TOOL_ACCESS must be standard or developer.")
+        self.enable_legacy_read_aliases = (
+            self.environment == Environment.UAT
+            and os.getenv("ENABLE_LEGACY_READ_ALIASES", "false").strip().lower()
+            == "true"
+        )
+        self.dashboard_api_base_url = (
+            "https://api.pluralonline.com"
+            if self.environment == Environment.PROD
+            else "https://api-staging.pluralonline.com"
+        )
+        self.dashboard_origin = "https://dashboardv2.pluralonline.com"
 
 
 settings = Settings()

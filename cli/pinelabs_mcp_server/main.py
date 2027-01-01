@@ -58,6 +58,12 @@ def _add_common_args(parser: argparse.ArgumentParser) -> None:
         help="Only register read-only tools",
     )
     parser.add_argument(
+        "--tool-access",
+        choices=["standard", "developer"],
+        default=os.environ.get("PINELABS_TOOL_ACCESS", "standard"),
+        help="Tool profile (env: PINELABS_TOOL_ACCESS; default: standard)",
+    )
+    parser.add_argument(
         "--toolsets",
         default="",
         help="Comma-separated list of toolsets to enable (default: all)",
@@ -114,15 +120,14 @@ def main() -> None:
     setup_logging(log_config)
 
     logger = logging.getLogger("pinelabs-mcp-server")
-    logger.info(
-        "Starting Pine Labs MCP Server (%s)", args.command
-    )
+    logger.info("Starting Pine Labs MCP Server (%s)", args.command)
 
     # Build settings
     settings = Settings(
         client_id=args.client_id,
         client_secret=args.client_secret,
         environment=args.env,
+        tool_access=args.tool_access,
     )
 
     if args.log_file:
@@ -132,15 +137,13 @@ def main() -> None:
     # Parse toolsets
     enabled_toolsets = None
     if args.toolsets:
-        enabled_toolsets = [
-            t.strip() for t in args.toolsets.split(",")
-            if t.strip()
-        ]
+        enabled_toolsets = [t.strip() for t in args.toolsets.split(",") if t.strip()]
 
     if args.command == "stdio":
         from cli.pinelabs_mcp_server.stdio import (
             run_stdio_server,
         )
+
         run_stdio_server(
             settings,
             read_only=args.read_only,
@@ -150,6 +153,7 @@ def main() -> None:
         from cli.pinelabs_mcp_server.http import (
             run_http_server,
         )
+
         run_http_server(
             settings,
             host=args.host,
